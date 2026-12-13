@@ -1,0 +1,16 @@
+# Logs e arquivos temporários
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Variáveis de ambiente (nunca commitar segredos)
+.env
+.env.*
+
+# Diretórios de IDE / editores
+.vscode/
+.idea/
+*.swp
+*.swo
