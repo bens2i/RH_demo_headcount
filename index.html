@@ -1,13 +1,367 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Simulador Executivo de Headcount e Custo de Turnover</title>
   <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
 </head>
 <body>
-  <!-- Estrutura será implementada na Etapa 3 -->
+  <div class="app-shell">
+    <!-- Cabeçalho exclusivo para impressão -->
+    <div class="print-only-header" aria-hidden="true">
+      <h1>Relatório Executivo — Headcount e Custo de Turnover</h1>
+      <p id="print-meta"></p>
+    </div>
+
+    <!-- Topbar Executiva -->
+    <header class="app-header">
+      <div class="header-brand">
+        <div class="brand-badge">RH &amp; Finanças</div>
+        <div>
+          <h1 class="app-title">Simulador de Headcount &amp; Turnover</h1>
+          <p class="app-subtitle">
+            Projeção de folha 12 meses e impacto econômico de reposição
+            <span id="header-tax-badge" class="pill pill-accent">Lucro Real / Presumido</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="header-actions no-print">
+        <button type="button" id="btn-open-assumptions" class="btn btn-secondary">
+          Premissas &amp; Fórmulas
+        </button>
+        <button type="button" id="btn-export-csv" class="btn btn-secondary">
+          Exportar CSV
+        </button>
+        <button type="button" id="btn-print" class="btn btn-secondary">
+          Imprimir / PDF
+        </button>
+        <button type="button" id="btn-reset-demo" class="btn btn-ghost">
+          Resetar Demo
+        </button>
+        <button type="button" id="btn-toggle-theme" class="btn btn-ghost" aria-label="Alternar tema claro e escuro">
+          Tema Escuro
+        </button>
+      </div>
+    </header>
+
+    <!-- Navegação por Abas -->
+    <nav class="tabs-nav no-print" role="tablist" aria-label="Seções do simulador">
+      <button
+        type="button"
+        class="tab-btn is-active"
+        role="tab"
+        aria-selected="true"
+        aria-controls="tab-headcount"
+        data-tab="headcount"
+      >
+        Headcount &amp; Folha (12 Meses)
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        role="tab"
+        aria-selected="false"
+        aria-controls="tab-turnover"
+        data-tab="turnover"
+      >
+        Custo de Turnover (Visão Macro)
+      </button>
+    </nav>
+
+    <main class="app-main">
+      <!-- ABA 1: HEADCOUNT -->
+      <section id="tab-headcount" class="tab-panel is-active" role="tabpanel">
+        <!-- KPIs Principais -->
+        <div class="kpi-grid" id="headcount-kpis"></div>
+
+        <!-- Barra de Orçamento Mensal -->
+        <section class="card budget-card" aria-label="Status do Orçamento Mensal">
+          <div class="budget-header">
+            <div>
+              <h2 class="section-title">Teto de Orçamento Mensal</h2>
+              <p class="muted-text" id="budget-subtitle"></p>
+            </div>
+            <span id="budget-status-badge" class="pill">Dentro do Teto</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="budget-progress-track">
+            <div class="progress-fill" id="budget-progress-fill"></div>
+          </div>
+        </section>
+
+        <!-- Gráfico 12 Meses -->
+        <section class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="section-title">Projeção Mensal de Folha (12 Meses)</h2>
+              <p class="muted-text">Comparativo pro-rata entre Cenário Atual (todos ativos) e Cenário Simulado</p>
+            </div>
+            <div class="reconciliation-tag" id="reconciliation-badge"></div>
+          </div>
+          <div class="chart-container">
+            <canvas id="headcount-chart" aria-label="Gráfico de projeção mensal de folha"></canvas>
+            <div id="headcount-chart-fallback" class="chart-fallback" hidden></div>
+          </div>
+        </section>
+
+        <!-- Tabela / Cards de Cargos -->
+        <section class="card">
+          <div class="card-header toolbar-header">
+            <div>
+              <h2 class="section-title">Quadro de Cargos e Simulação</h2>
+              <p class="muted-text">Ative ou desative cargos para simular cenários em tempo real</p>
+            </div>
+            <div class="toolbar-controls no-print">
+              <select id="filter-department" class="form-control" aria-label="Filtrar por área">
+                <option value="ALL">Todas as Áreas</option>
+              </select>
+              <select id="filter-regime" class="form-control" aria-label="Filtrar por regime">
+                <option value="ALL">Todos os Regimes</option>
+              </select>
+              <button type="button" id="btn-add-position" class="btn btn-primary">
+                + Adicionar Cargo
+              </button>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="data-table responsive-table" id="positions-table">
+              <thead>
+                <tr>
+                  <th class="no-print">Ativo</th>
+                  <th>Cargo / Área</th>
+                  <th>Regime</th>
+                  <th>Vigência</th>
+                  <th class="num">Salário Bruto</th>
+                  <th class="num">Encargos + Prov.</th>
+                  <th class="num">Benefícios Líq.</th>
+                  <th class="num">Custo Mensal</th>
+                  <th class="num">Mult.</th>
+                  <th class="num">Anual Pro-Rata</th>
+                  <th class="no-print">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="positions-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- ABA 2: TURNOVER MACRO -->
+      <section id="tab-turnover" class="tab-panel" role="tabpanel" hidden>
+        <!-- Controles Interativos Macro -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="section-title">Parâmetros de Simulação — Turnover Macro</h2>
+              <p class="muted-text">Vinculado automaticamente aos cargos ativos na folha</p>
+            </div>
+          </div>
+          <div class="sliders-grid">
+            <div class="slider-field">
+              <div class="slider-label-row">
+                <label for="slider-annual-rate">Taxa Anual de Turnover</label>
+                <strong id="val-annual-rate">15%</strong>
+              </div>
+              <input type="range" id="slider-annual-rate" min="0" max="60" step="1" value="15">
+              <span class="field-hint">Intervalo: 0% a 60% ao ano</span>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label-row">
+                <label for="slider-target-reduction">Meta de Redução (Simulador de Economia)</label>
+                <strong id="val-target-reduction">5 p.p.</strong>
+              </div>
+              <input type="range" id="slider-target-reduction" min="0" max="30" step="1" value="5">
+              <span class="field-hint">Quanto a empresa economiza reduzindo a taxa</span>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label-row">
+                <label for="slider-involuntary-share">Proporção Sem Justa Causa</label>
+                <strong id="val-involuntary-share">50%</strong>
+              </div>
+              <input type="range" id="slider-involuntary-share" min="0" max="100" step="5" value="50">
+              <span class="field-hint">Restante ponderado como Pedido de Demissão</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- KPIs Macro -->
+        <div class="kpi-grid" id="turnover-kpis"></div>
+
+        <!-- Gráfico Turnover Macro -->
+        <section class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="section-title">Custo Anual de Turnover por Área</h2>
+              <p class="muted-text">Distribuição entre Custo Direto (Caixa) e Indireto (Produtividade)</p>
+            </div>
+          </div>
+          <div class="chart-container chart-container-sm">
+            <canvas id="turnover-chart" aria-label="Gráfico de custo de turnover por área"></canvas>
+            <div id="turnover-chart-fallback" class="chart-fallback" hidden></div>
+          </div>
+        </section>
+
+        <!-- Tabela de Breakdown por Cargo -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="section-title">Impacto Ponderado por Cargo Ativo</h2>
+              <p class="muted-text">Clique em "Simular Troca" para abrir o detalhamento Micro do cargo</p>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table responsive-table" id="turnover-table">
+              <thead>
+                <tr>
+                  <th>Cargo / Área</th>
+                  <th>Regime</th>
+                  <th class="num">Direto Ponderado</th>
+                  <th class="num">Indireto Ponderado</th>
+                  <th class="num">Custo de Reposição</th>
+                  <th class="num">Impacto Anual Esperado</th>
+                  <th class="no-print">Simulação</th>
+                </tr>
+              </thead>
+              <tbody id="turnover-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: ADICIONAR / EDITAR CARGO -->
+  <div id="modal-position" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="modal-position-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-position-title">Adicionar Cargo</h2>
+        <button type="button" class="btn-icon" data-close-modal="modal-position" aria-label="Fechar modal">&times;</button>
+      </div>
+      <form id="form-position" novalidate>
+        <input type="hidden" id="pos-id">
+        <div class="form-grid">
+          <div class="form-field form-field-full">
+            <label for="pos-title">Título do Cargo *</label>
+            <input type="text" id="pos-title" class="form-control" required placeholder="Ex: Gerente Comercial">
+            <span class="field-error" id="err-pos-title"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="pos-department">Área *</label>
+            <select id="pos-department" class="form-control"></select>
+          </div>
+
+          <div class="form-field">
+            <label for="pos-regime">Regime *</label>
+            <select id="pos-regime" class="form-control"></select>
+          </div>
+
+          <div class="form-field">
+            <label for="pos-salary">Salário Bruto / NF / Bolsa (R$) *</label>
+            <input type="number" id="pos-salary" class="form-control" min="0" step="0.01" required>
+            <span class="field-error" id="err-pos-salary"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="pos-tenure">Tempo de Casa (meses)</label>
+            <input type="number" id="pos-tenure" class="form-control" min="0" step="1" value="12">
+            <span class="field-error" id="err-pos-tenure"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="pos-start-month">Mês de Entrada (1–12)</label>
+            <select id="pos-start-month" class="form-control"></select>
+          </div>
+
+          <div class="form-field">
+            <label for="pos-end-month">Mês de Saída (1–12)</label>
+            <select id="pos-end-month" class="form-control"></select>
+            <span class="field-error" id="err-pos-months"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="pos-vr">VR / VA Mensal (R$)</label>
+            <input type="number" id="pos-vr" class="form-control" min="0" step="0.01" value="0">
+            <span class="field-error" id="err-pos-vr"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="pos-health">Plano de Saúde Mensal (R$)</label>
+            <input type="number" id="pos-health" class="form-control" min="0" step="0.01" value="0">
+            <span class="field-error" id="err-pos-health"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="pos-vt">VT / Auxílio-Transporte (R$)</label>
+            <input type="number" id="pos-vt" class="form-control" min="0" step="0.01" value="0">
+            <span class="field-error" id="err-pos-vt"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="pos-tools">Equipamentos &amp; Licenças (R$/mês)</label>
+            <input type="number" id="pos-tools" class="form-control" min="0" step="0.01" value="0">
+            <span class="field-error" id="err-pos-tools"></span>
+          </div>
+
+          <div class="form-field form-field-full checkbox-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="pos-vt-discount">
+              <span>Aplicar desconto legal de até 6% do salário bruto no VT (apenas CLT)</span>
+            </label>
+          </div>
+
+          <div class="form-field form-field-full checkbox-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="pos-active" checked>
+              <span>Cargo ativo na simulação atual</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-position">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Cargo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TURNOVER MICRO ("SIMULAR TROCA") -->
+  <div id="modal-micro-turnover" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="micro-modal-title">
+    <div class="modal-dialog modal-dialog-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="micro-modal-title">Simulação de Troca (Turnover Micro)</h2>
+          <p class="muted-text" id="micro-modal-subtitle"></p>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="modal-micro-turnover" aria-label="Fechar modal">&times;</button>
+      </div>
+      <div class="modal-body" id="micro-modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="modal-micro-turnover">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DRAWER: PREMISSAS E MEMÓRIA DE CÁLCULO AUDITÁVEL -->
+  <div id="drawer-assumptions" class="drawer-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <aside class="drawer-panel">
+      <div class="drawer-header">
+        <div>
+          <h2 id="drawer-title">Premissas &amp; Memória de Cálculo</h2>
+          <p class="muted-text">Todas as alíquotas e fórmulas auditáveis em tempo real</p>
+        </div>
+        <button type="button" class="btn-icon" id="btn-close-assumptions" aria-label="Fechar premissas">&times;</button>
+      </div>
+      <div class="drawer-body" id="assumptions-body"></div>
+    </aside>
+  </div>
+
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
