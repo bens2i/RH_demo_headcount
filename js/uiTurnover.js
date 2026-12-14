@@ -221,6 +221,23 @@ export function openMicroTurnoverModal(position, assumptions, selectedReason = '
   const renderContent = (reason) => {
     const micro = calculateMicroTurnover(position, assumptions, reason);
     const term = micro.termination;
+    const t = assumptions.turnover;
+    const annualPackageMonths = micro.monthly.regime === 'CLT' ? 13.3333 : 12;
+
+    let recruitingNote = '';
+    if (t.recruitingMode === 'PERCENT_ANNUAL') {
+      const equivMult = (t.recruitingPercentAnnual || 0) * annualPackageMonths;
+      recruitingNote = `Equivale a ${equivMult.toFixed(2).replace('.', ',')}x o salário mensal`;
+    } else if (t.recruitingMode === 'FIXED') {
+      const equivMult =
+        micro.monthly.grossSalary > 0
+          ? (t.recruitingFixedCost || 0) / micro.monthly.grossSalary
+          : 0;
+      recruitingNote = `Equivale a ${equivMult.toFixed(2).replace('.', ',')}x o salário mensal`;
+    } else {
+      const equivPct = ((t.recruitingSalaryMultiple || 0) / annualPackageMonths) * 100;
+      recruitingNote = `Equivale a ${equivPct.toFixed(1).replace('.', ',')}% do pacote anual`;
+    }
 
     if (subtitle) {
       subtitle.textContent = `${position.title} • ${position.department} • ${REGIME_LABELS[position.regime] || position.regime} • ${position.tenureMonths} meses de casa`;
@@ -267,7 +284,7 @@ export function openMicroTurnoverModal(position, assumptions, selectedReason = '
             <strong>${formatCurrency(micro.direct.terminationCost)}</strong>
           </div>
           <div class="micro-line">
-            <span>Recrutamento Externo</span>
+            <span>Recrutamento Externo <small class="muted-text">(${escapeHtml(recruitingNote)})</small></span>
             <strong>${formatCurrency(micro.direct.recruitingExternal)}</strong>
           </div>
           <div class="micro-line">

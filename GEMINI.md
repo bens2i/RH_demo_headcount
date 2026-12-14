@@ -8,6 +8,7 @@ Desenvolver uma aplicação web **100% estática (client-side)** de simulação 
 - Motor de cálculo contábil brasileiro em cascata para **CLT (Lucro Real/Presumido, Simples Nacional Anexos I–III/V e Anexo IV)**, **PJ** e **Estágio (Lei 11.788/2008)**.
 - Cálculo de rescisão separando rigorosamente **Custo Econômico Incremental** vs. **Desembolso de Caixa** (evitando dupla contagem de 13º e férias já provisionados).
 - Simulador de Turnover **Micro** (modal por cargo: custo de perder e repor aquela pessoa) e **Macro** (aba dedicada vinculada à folha ativa, com slider de taxa anual de turnover e simulador de economia ao reduzir X pontos percentuais).
+- Recrutamento externo configurável em 3 modos (`SALARY_MULTIPLE` padrão `1.0x`, `PERCENT_ANNUAL` padrão `15%`, e `FIXED` padrão `R$ 2.500`) com exibição automática da equivalência cruzada na interface.
 - Drawer/Modal de **Premissas e Memória de Cálculo Auditável** (todas as alíquotas e fórmulas visíveis e editáveis em tempo real).
 - Dataset fictício pré-carregado (7 cargos em 4 áreas) para uso imediato ao abrir a página, botão de reset para dados padrão, exportação em CSV (UTF-8 com BOM) e layout de impressão/PDF (`@media print`).
 
@@ -86,20 +87,21 @@ JavaScript
   },
   internInsuranceMonthly: Number, // Padrão: 15 (seguro obrigatório estágio)
   turnover: {
-    annualRate: Number,             // Padrão: 0.15 (15% ao ano; slider 0% a 60%)
-    targetReductionPp: Number,      // Padrão: 0.05 (simulador: reduzir 5 p.p.)
-    involuntaryShare: Number,       // Padrão: 0.50 (50% sem justa causa / 50% pedido de demissão)
-    recruitingMode: String,         // "FIXED" | "PERCENT_ANNUAL"
-    recruitingFixedCost: Number,    // Padrão: 2500
-    recruitingPercentAnnual: Number,// Padrão: 0.15 (15% da remuneração anual bruta)
-    internalHours: Number,          // Padrão: 20 (horas de RH + gestor)
-    internalHourRate: Number,       // Padrão: 120 (R$/hora)
-    onboardingAndExams: Number,     // Padrão: 450 (admissional + demissional + onboarding)
-    rampUpMonths: Number,           // Padrão: 3 (meses até 100% de produtividade)
-    rampUpAvgEfficiency: Number,    // Padrão: 0.50 (entrega média durante ramp-up)
-    includeVacancyCost: Boolean,    // Padrão: true
-    vacancyDays: Number,            // Padrão: 30 (dias de vaga aberta)
-    vacancyImpactFactor: Number     // Padrão: 0.30 (perda operacional líquida / horas extras)
+    annualRate: Number,               // Padrão: 0.15 (15% ao ano; slider 0% a 60%)
+    targetReductionPp: Number,        // Padrão: 0.05 (simulador: reduzir 5 p.p.)
+    involuntaryShare: Number,         // Padrão: 0.50 (50% sem justa causa / 50% pedido de demissão)
+    recruitingMode: String,           // Padrão: "SALARY_MULTIPLE" | "PERCENT_ANNUAL" | "FIXED"
+    recruitingSalaryMultiple: Number, // Padrão: 1.0 (1.0x o salário bruto mensal)
+    recruitingPercentAnnual: Number,  // Padrão: 0.15 (15% da remuneração anual bruta)
+    recruitingFixedCost: Number,      // Padrão: 2500 (recrutamento interno / anúncios)
+    internalHours: Number,            // Padrão: 20 (horas de RH + gestor)
+    internalHourRate: Number,         // Padrão: 120 (R$/hora)
+    onboardingAndExams: Number,       // Padrão: 450 (admissional + demissional + onboarding)
+    rampUpMonths: Number,             // Padrão: 3 (meses até 100% de produtividade)
+    rampUpAvgEfficiency: Number,      // Padrão: 0.50 (entrega média durante ramp-up)
+    includeVacancyCost: Boolean,      // Padrão: true
+    vacancyDays: Number,              // Padrão: 30 (dias de vaga aberta)
+    vacancyImpactFactor: Number       // Padrão: 0.30 (perda operacional líquida / horas extras)
   }
 }
 4.3 Exportação CSV e Impressão
@@ -120,7 +122,7 @@ Gráficos Chart.js dentro de containers com altura definida e responsive: true, 
 
 Todos os botões, toggles, abas, selects e sliders devem ter área de toque mínima de 44px de altura (min-height: 44px).
 
-5. Regras de Negócio e Listas Fechadas
+5. Regras de Negocio e Listas Fechadas
 5.1 Listas Fechadas (Proibido criar valores fora destas listas)
 department: ["Comercial", "Tecnologia & Produto", "Operações", "Administrativo & Financeiro", "RH"]
 
@@ -130,7 +132,7 @@ taxRegime: ["LUCRO_REAL_PRESUMIDO", "SIMPLES_NACIONAL_I_II_III_V", "SIMPLES_NACI
 
 terminationReason: ["SEM_JUSTA_CAUSA", "PEDIDO_DEMISSAO", "ACORDO_CLT"]
 
-recruitingMode: ["FIXED", "PERCENT_ANNUAL"]
+recruitingMode: ["SALARY_MULTIPLE", "PERCENT_ANNUAL", "FIXED"]
 
 5.2 Fórmulas de Custo Mensal por Regime (Sem Furos Contábeis)
 A. CLT (Cálculo em Cascata sobre Massa Provisionada)
@@ -209,7 +211,13 @@ Bloco 1 — Custo Direto (Caixa):
 
 terminationCost: Custo Econômico Incremental da Seção 5.4.
 
-recruitingExternal: se FIXED → recruitingFixedCost; se PERCENT_ANNUAL → (grossSalary * (regime === "CLT" ? 13.3333 : 12)) * recruitingPercentAnnual.
+recruitingExternal (com annualPackageMonths = regime === "CLT" ? 13.3333 : 12):
+
+Se recruitingMode === "SALARY_MULTIPLE" (padrão): grossSalary * recruitingSalaryMultiple (padrão 1.0x). Exibir na UI nota dinâmica: "Equivale a X% do pacote anual" ((recruitingSalaryMultiple / annualPackageMonths) * 100, ex: 7,5% no CLT).
+
+Se recruitingMode === "PERCENT_ANNUAL": (grossSalary * annualPackageMonths) * recruitingPercentAnnual (padrão 15%). Exibir na UI nota dinâmica: "Equivale a Yx o salário mensal" (recruitingPercentAnnual * annualPackageMonths, ex: 2,00x no CLT).
+
+Se recruitingMode === "FIXED": recruitingFixedCost (padrão R$ 2.500). Exibir na UI nota dinâmica: "Equivale a Zx o salário mensal" (grossSalary > 0 ? recruitingFixedCost / grossSalary : 0).
 
 recruitingInternal: internalHours * internalHourRate.
 
@@ -225,7 +233,7 @@ vacancyCost = includeVacancyCost ? (totalMonthlyCost / 30) * vacancyDays * vacan
 
 indirectTurnoverCost = rampUpCost + vacancyCost.
 
-Custo Total de Substituição (Micro): totalReplacementCost = directTurnoverCost + indirectTurnoverCost, expresso também em múltiplos do salário bruto (totalReplacementCost / grossSalary) e múltiplos do custo mensal total.
+Custo Total de Substituição (Micro): totalReplacementCost = directTurnoverCost + indirectTurnoverCost, expresso também em múltiplos do salário bruto (grossSalary > 0 ? totalReplacementCost / grossSalary : 0) e múltiplos do custo mensal total.
 
 Visão Macro (Aba 2):
 
@@ -256,7 +264,9 @@ Teste 6: Aviso prévio Lei 12.506/2011 respeitando piso de 30 dias e teto absolu
 
 Teste 7: Reconciliação de 12 meses: soma do array monthlySeries (12 posições) deve ser igual a totalAnnualCost (Math.abs(diff) < 0.01).
 
-Teste 8: Turnover Micro e Macro sem NaN mesmo com grossSalary = 0 ou annualRate = 0.
+Teste 8: Modos de recrutamento externo: validar SALARY_MULTIPLE (1.0x salário R$ 10.000 → recruitingExternal === 10000), PERCENT_ANNUAL (15% no CLT R$ 10.000 → recruitingExternal === 20000, tolerância < 0.5), e FIXED (2500).
+
+Teste 9: Turnover Micro e Macro sem NaN mesmo com grossSalary = 0 ou annualRate = 0.
 
 Falha explícita: Se qualquer teste falhar no PowerShell, interromper imediatamente, corrigir a causa raiz e reexecutar até obter 100% de aprovação.
 
@@ -273,4 +283,4 @@ Implementar um módulo por vez na ordem: (1) estrutura + config.js → (2) calcE
 
 Após cada módulo, rodar as validações (node --test tests/calc.test.js no PowerShell e checagem de sintaxe/integridade).
 
-Assim que os testes passarem com 100% de sucesso, executar imediatamente git add e git commit com mensagem descritiva (ex: feat: implementa motor de calculo CLT/PJ/Estagio e testes unitarios) antes de avançar para o próximo módulo.
+Assim que os testes passarem com 100% de sucesso, executar imediatamente git add e git commit com mensagem descritiva (ex: feat: adiciona modo SALARY_MULTIPLE 1.0x no recrutamento externo) antes de avancar para o proximo modulo.

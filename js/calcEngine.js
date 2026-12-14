@@ -259,7 +259,11 @@ export function calculateMicroTurnover(position, assumptions, terminationReason 
   const termination = calculateTerminationCost(position, assumptions, terminationReason);
   const t = assumptions?.turnover || {};
 
-  const recruitingMode = t.recruitingMode === 'PERCENT_ANNUAL' ? 'PERCENT_ANNUAL' : 'FIXED';
+  const recruitingMode =
+    t.recruitingMode === 'PERCENT_ANNUAL' || t.recruitingMode === 'FIXED'
+      ? t.recruitingMode
+      : 'SALARY_MULTIPLE';
+  const recruitingSalaryMultiple = toNonNegativeNumber(t.recruitingSalaryMultiple, 1.0);
   const recruitingFixedCost = toNonNegativeNumber(t.recruitingFixedCost, 2500);
   const recruitingPercentAnnual = toNonNegativeNumber(t.recruitingPercentAnnual, 0.15);
   const internalHours = toNonNegativeNumber(t.internalHours, 20);
@@ -274,11 +278,16 @@ export function calculateMicroTurnover(position, assumptions, terminationReason 
 
   // Bloco 1 — Custo Direto (Caixa)
   const terminationCost = termination.incrementalTerminationCost;
-  const annualGrossMultiplier = monthly.regime === 'CLT' ? 13.3333 : 12;
-  const recruitingExternal =
-    recruitingMode === 'PERCENT_ANNUAL'
-      ? monthly.grossSalary * annualGrossMultiplier * recruitingPercentAnnual
-      : recruitingFixedCost;
+  const annualPackageMonths = monthly.regime === 'CLT' ? 13.3333 : 12;
+  let recruitingExternal = 0;
+  if (recruitingMode === 'PERCENT_ANNUAL') {
+    recruitingExternal = monthly.grossSalary * annualPackageMonths * recruitingPercentAnnual;
+  } else if (recruitingMode === 'FIXED') {
+    recruitingExternal = recruitingFixedCost;
+  } else {
+    // SALARY_MULTIPLE (padrão)
+    recruitingExternal = monthly.grossSalary * recruitingSalaryMultiple;
+  }
   const recruitingInternal = internalHours * internalHourRate;
   const directTurnoverCost =
     terminationCost + recruitingExternal + recruitingInternal + onboardingAndExams;

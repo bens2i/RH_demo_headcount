@@ -182,7 +182,42 @@ test('Teste 7: Reconciliação exata de 12 meses (soma monthlySeries === totalAn
   assertClose(sumMonthly, projection.totalAnnualCost, 0.01, 'Reconciliação 12 meses');
 });
 
-test('Teste 8: Turnover Micro e Macro sem NaN mesmo com grossSalary = 0 ou annualRate = 0', () => {
+test('Teste 8: Modos de recrutamento externo (SALARY_MULTIPLE, PERCENT_ANNUAL e FIXED)', () => {
+  const posClt = {
+    id: 't8-rec',
+    title: 'Gerente',
+    department: 'Comercial',
+    regime: 'CLT',
+    grossSalary: 10000,
+    tenureMonths: 12,
+    benefits: { vrVa: 0, healthPlan: 0, vtMonthly: 0, applyVtDiscount: false, toolsAndEquip: 0 },
+    startMonth: 1,
+    endMonth: 12,
+    active: true,
+  };
+
+  // Modo padrão: SALARY_MULTIPLE (1.0x salário R$ 10.000 -> 10000)
+  const assumpMult = cloneDefaultAssumptions();
+  assert.strictEqual(assumpMult.turnover.recruitingMode, 'SALARY_MULTIPLE');
+  const microMult = calculateMicroTurnover(posClt, assumpMult, 'PEDIDO_DEMISSAO');
+  assertClose(microMult.direct.recruitingExternal, 10000, 0.01, 'SALARY_MULTIPLE 1.0x');
+
+  // Modo PERCENT_ANNUAL (15% no CLT R$ 10.000 -> 20000, tol < 0.5)
+  const assumpPct = cloneDefaultAssumptions();
+  assumpPct.turnover.recruitingMode = 'PERCENT_ANNUAL';
+  assumpPct.turnover.recruitingPercentAnnual = 0.15;
+  const microPct = calculateMicroTurnover(posClt, assumpPct, 'PEDIDO_DEMISSAO');
+  assertClose(microPct.direct.recruitingExternal, 20000, 0.5, 'PERCENT_ANNUAL 15% CLT');
+
+  // Modo FIXED (R$ 2.500)
+  const assumpFixed = cloneDefaultAssumptions();
+  assumpFixed.turnover.recruitingMode = 'FIXED';
+  assumpFixed.turnover.recruitingFixedCost = 2500;
+  const microFixed = calculateMicroTurnover(posClt, assumpFixed, 'PEDIDO_DEMISSAO');
+  assert.strictEqual(microFixed.direct.recruitingExternal, 2500);
+});
+
+test('Teste 9: Turnover Micro e Macro sem NaN mesmo com grossSalary = 0 ou annualRate = 0', () => {
   const assumptions = cloneDefaultAssumptions();
   assumptions.turnover.annualRate = 0;
 

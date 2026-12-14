@@ -43,11 +43,16 @@ export const TERMINATION_REASON_LABELS = Object.freeze({
   ACORDO_CLT: 'Acordo Trabalhista (Art. 484-A)',
 });
 
-export const RECRUITING_MODES = Object.freeze(['FIXED', 'PERCENT_ANNUAL']);
+export const RECRUITING_MODES = Object.freeze([
+  'SALARY_MULTIPLE',
+  'PERCENT_ANNUAL',
+  'FIXED',
+]);
 
 export const RECRUITING_MODE_LABELS = Object.freeze({
-  FIXED: 'Valor Fixo por Vaga (R$)',
+  SALARY_MULTIPLE: 'Múltiplo do Salário Mensal (ex: 1,0x)',
   PERCENT_ANNUAL: '% da Remuneração Anual Bruta',
+  FIXED: 'Valor Fixo por Vaga (R$)',
 });
 
 export const MONTH_LABELS = Object.freeze([
@@ -80,9 +85,10 @@ export const DEFAULT_ASSUMPTIONS = Object.freeze({
     annualRate: 0.15,
     targetReductionPp: 0.05,
     involuntaryShare: 0.50,
-    recruitingMode: 'FIXED',
-    recruitingFixedCost: 2500,
+    recruitingMode: 'SALARY_MULTIPLE',
+    recruitingSalaryMultiple: 1.0,
     recruitingPercentAnnual: 0.15,
+    recruitingFixedCost: 2500,
     internalHours: 20,
     internalHourRate: 120,
     onboardingAndExams: 450,

@@ -118,6 +118,19 @@ export function renderAssumptionsDrawer(assumptions, onAssumptionsChange) {
       )}</option>`
   ).join('');
 
+  let recruitingEquivHtml = '';
+  if (t.recruitingMode === 'PERCENT_ANNUAL') {
+    const cltMult = (t.recruitingPercentAnnual * 13.3333).toFixed(2).replace('.', ',');
+    const pjMult = (t.recruitingPercentAnnual * 12).toFixed(2).replace('.', ',');
+    recruitingEquivHtml = `Equivale a <strong>${cltMult}x</strong> o salário mensal (CLT) ou <strong>${pjMult}x</strong> (PJ/Estágio).`;
+  } else if (t.recruitingMode === 'FIXED') {
+    recruitingEquivHtml = `Valor fixo de <strong>R$ ${Number(t.recruitingFixedCost).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong> por vaga (múltiplo varia conforme o salário do cargo).`;
+  } else {
+    const cltPct = ((t.recruitingSalaryMultiple / 13.3333) * 100).toFixed(1).replace('.', ',');
+    const pjPct = ((t.recruitingSalaryMultiple / 12) * 100).toFixed(1).replace('.', ',');
+    recruitingEquivHtml = `Equivale a <strong>${cltPct}%</strong> do pacote anual (CLT) ou <strong>${pjPct}%</strong> (PJ/Estágio).`;
+  }
+
   container.innerHTML = `
     <section class="assumption-section">
       <h3>1. Regime Tributário &amp; Orçamento</h3>
@@ -173,14 +186,19 @@ export function renderAssumptionsDrawer(assumptions, onAssumptionsChange) {
         <div class="form-field form-field-full">
           <label for="assump-rec-mode">Modo de Recrutamento Externo</label>
           <select id="assump-rec-mode" class="form-control">${recModeOptions}</select>
+          <div class="formula-box">${recruitingEquivHtml}</div>
         </div>
         <div class="form-field">
-          <label for="assump-rec-fixed">Custo Fixo Recrutamento (R$)</label>
-          <input type="number" id="assump-rec-fixed" class="form-control" min="0" step="100" value="${t.recruitingFixedCost}">
+          <label for="assump-rec-mult">Múltiplo do Salário (x)</label>
+          <input type="number" id="assump-rec-mult" class="form-control" min="0" max="12" step="0.1" value="${Number(t.recruitingSalaryMultiple ?? 1.0).toFixed(1)}">
         </div>
         <div class="form-field">
           <label for="assump-rec-pct">Fee Recrutamento (% Anual)</label>
           <input type="number" id="assump-rec-pct" class="form-control" min="0" max="100" step="1" value="${(t.recruitingPercentAnnual * 100).toFixed(1)}">
+        </div>
+        <div class="form-field">
+          <label for="assump-rec-fixed">Custo Fixo Recrutamento (R$)</label>
+          <input type="number" id="assump-rec-fixed" class="form-control" min="0" step="100" value="${t.recruitingFixedCost}">
         </div>
         <div class="form-field">
           <label for="assump-int-hours">Horas Internas (RH + Gestor)</label>
@@ -280,6 +298,7 @@ export function renderAssumptionsDrawer(assumptions, onAssumptionsChange) {
   bindNum('assump-terceiros', (v) => { assumptions.cltRates.terceiros = v; }, 100);
   bindNum('assump-fgts-penalty', (v) => { assumptions.cltRates.fgtsPenaltyRate = v; }, 100);
 
+  bindNum('assump-rec-mult', (v) => { assumptions.turnover.recruitingSalaryMultiple = v; });
   bindNum('assump-rec-fixed', (v) => { assumptions.turnover.recruitingFixedCost = v; });
   bindNum('assump-rec-pct', (v) => { assumptions.turnover.recruitingPercentAnnual = v; }, 100);
   bindNum('assump-int-hours', (v) => { assumptions.turnover.internalHours = v; });
